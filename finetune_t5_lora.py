@@ -7,25 +7,19 @@ Finetune T5 (t5-small by default) with PEFT LoRA on instruction-style data.
 Supported data sources:
 - Local JSONL/JSON/CSV files with fields: instruction, input (optional), output
 - A folder containing train.jsonl and validation.jsonl
-- A Hugging Face dataset name like 'samsum' or 'xsum'
 
 Example (local JSONL):
-  python finetune_t5_lora.py \
-    --model_name t5-small \
-    --train_file data/train.jsonl \
-    --validation_file data/validation.jsonl \
-    --output_dir outputs/t5-small-lora-instruct
-
-Example (HF dataset):
-  python finetune_t5_lora.py \
-    --hf_dataset samsum \
-    --output_dir outputs/t5-small-lora-samsum
+    python finetune_t5_lora.py \
+        --model_name t5-small \
+        --train_file data/train.jsonl \
+        --validation_file data/validation.jsonl \
+        --output_dir outputs/t5-small-lora-instruct
 """
 
 import os
 import argparse
 from inspect import signature
-from typing import Dict, Optional, List
+from typing import Dict, List, cast
 
 import torch
 from datasets import load_dataset, DatasetDict
@@ -42,7 +36,6 @@ from peft import LoraConfig, get_peft_model, TaskType
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Finetune T5 with LoRA on instruction data")
     # Data
-    p.add_argument("--hf_dataset", type=str, default=None, help="HF dataset name, e.g. 'samsum' or 'xsum'")
     p.add_argument("--train_file", type=str, default=None, help="Path to train file (jsonl/json/csv)")
     p.add_argument("--validation_file", type=str, default=None, help="Path to validation file (jsonl/json/csv)")
     p.add_argument("--dataset_dir", type=str, default=None, help="Directory containing train.jsonl and validation.jsonl")
@@ -89,23 +82,8 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def as_instruction_example(example: Dict, dataset_name: Optional[str] = None) -> Dict[str, str]:
-    """Normalize a raw example to {instruction, input, output}.
-    For HF datasets, apply simple mappings.
-    """
-    if dataset_name == "samsum":
-        return {
-            "instruction": "Summarize the following dialogue.",
-            "input": example.get("dialogue", ""),
-            "output": example.get("summary", ""),
-        }
-    if dataset_name == "xsum":
-        return {
-            "instruction": "Summarize the following document.",
-            "input": example.get("document", ""),
-            "output": example.get("summary", ""),
-        }
-    # Generic passthrough for custom instruction-style rows
+def as_instruction_example(example: Dict) -> Dict[str, str]:
+    """Normalize a raw example to {instruction, input, output} for custom instruction-style rows."""
     return {
         "instruction": example.get("instruction", ""),
         "input": example.get("input", ""),
@@ -122,17 +100,6 @@ def build_prompt(instruction: str, inp: str) -> str:
 
 def load_instruction_datasets(args: argparse.Namespace) -> DatasetDict:
     """Return a DatasetDict with columns instruction/input/output."""
-    if args.hf_dataset:
-        ds = load_dataset(args.hf_dataset)
-        # Map each split to instruction format
-        mapped = {}
-        for split in ds.keys():
-            mapped[split] = ds[split].map(
-                lambda ex: as_instruction_example(ex, dataset_name=args.hf_dataset),
-                remove_columns=ds[split].column_names,
-            )
-        return DatasetDict(mapped)
-
     data_files = {}
     if args.dataset_dir:
         train_p = os.path.join(args.dataset_dir, "train.jsonl")
@@ -149,7 +116,7 @@ def load_instruction_datasets(args: argparse.Namespace) -> DatasetDict:
             data_files["validation"] = args.validation_file
 
     if not data_files:
-        raise ValueError("Provide --hf_dataset or --train_file/--dataset_dir")
+        raise ValueError("Provide --train_file/--dataset_dir")
 
     # Determine loader by extension
     def ext(p: str) -> str:
@@ -162,16 +129,18 @@ def load_instruction_datasets(args: argparse.Namespace) -> DatasetDict:
     else:
         # fallback to json
         ds = load_dataset("json", data_files=data_files)
+    # Hint to type checker: with named splits, this is a DatasetDict
+    ds = cast(DatasetDict, ds)
 
     if "validation" not in ds and "train" in ds:
-        split = ds["train"].train_test_split(test_size=args.val_size, seed=42)
+        split = ds["train"].train_test_split(test_size=args.val_size, seed=42)  # type: ignore[attr-defined]
         ds = DatasetDict({"train": split["train"], "validation": split["test"]})
 
     # Ensure instruction format
     mapped = {}
     for split in ds.keys():
         mapped[split] = ds[split].map(
-            lambda ex: as_instruction_example(ex, dataset_name=None),
+            lambda ex: as_instruction_example(ex),
             remove_columns=ds[split].column_names,
         )
     return DatasetDict(mapped)
@@ -211,7 +180,7 @@ def main():
     if args.gradient_checkpointing:
         base_model.gradient_checkpointing_enable()
 
-    lora_cfg = LoraConfig(
+    lora_cfg = LoraConfig(  # type: ignore[call-arg]
         task_type=TaskType.SEQ_2_SEQ_LM,
         r=args.lora_r,
         lora_alpha=args.lora_alpha,
@@ -263,28 +232,28 @@ def main():
 
     # 6) Trainer
     eval_split = tokenized["validation"] if "validation" in tokenized else None
-    trainer = Seq2SeqTrainer(
+    trainer = Seq2SeqTrainer(  # type: ignore[call-arg]
         model=model,
         args=training_args,
         train_dataset=tokenized["train"],
         eval_dataset=eval_split,
-        tokenizer=tokenizer,
+    tokenizer=tokenizer,  # type: ignore[call-arg]
         data_collator=collator,
     )
 
     trainer.train()
 
     # 7) Save LoRA adapter and optionally merged model
-    peft_dir = os.path.join(training_args.output_dir, "lora_adapter")
+    peft_dir = os.path.join(str(training_args.output_dir), "lora_adapter")
     os.makedirs(peft_dir, exist_ok=True)
     model.save_pretrained(peft_dir)
     tokenizer.save_pretrained(peft_dir)
 
     merged_dir = None
     if args.merge_adapters:
-        merged_dir = os.path.join(training_args.output_dir, "merged_model")
-        merged = model.merge_and_unload()
-        merged.save_pretrained(merged_dir)
+        merged = model.merge_and_unload()  # type: ignore[attr-defined]
+        merged_dir = os.path.join(str(training_args.output_dir), "merged_model")
+        merged.save_pretrained(merged_dir)  # type: ignore[attr-defined]
         tokenizer.save_pretrained(merged_dir)
 
     print(f"Saved LoRA adapter to: {peft_dir}")
