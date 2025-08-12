@@ -1,0 +1,104 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# Packaging / distribution
+.build/
+build/
+dist/
+.eggs/
+*.egg-info/
+*.egg
+wheels/
+
+# Logs & debug
+logs/
+log/
+*.log
+*.out
+*.err
+
+# Test / coverage
+.tox/
+.nox/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.cache/
+.hypothesis/
+.mypy_cache/
+.pyre/
+
+# Jupyter
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+
+# Editors / IDEs
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+*~
+.nfs*
+
+# --- ML / HF / Training Artifacts ---
+# Keep large model artifacts and training outputs out of git
+outputs/
+wandb/
+lightning_logs/
+runs/
+tb_logs/
+artifacts/
+checkpoints/
+
+# Model files
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.onnx
+*.h5
+
+# Tokenizers & caches (may be regenerated)
+.tokenizers/
+.tokenizers_cache/
+.hf_cache/
+cache/
+.huggingface/
+
+# Datasets (optional; keep commented to allow small samples in git)
+# data/
+# data/**/*
+# !data/README.md
+# !data/.gitkeep
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+.ENV
+.envrc
+
+# Archives
+*.tar
+*.gz
+*.zip
+*.bz2
+*.xz
+
+# Editor swap files
+*.swp
+*.swo

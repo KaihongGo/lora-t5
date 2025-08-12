@@ -1,0 +1,5 @@
+{"instruction": "Summarize the dialogue.", "input": "A: Did you review the PR?\nB: Yes, I left two comments.\nA: Thanks! I'll address them today.", "output": "They discussed a PR; B left two comments and A will address them today."}
+{"instruction": "Translate to French.", "input": "The database migration completed successfully.", "output": "La migration de la base de données s'est terminée avec succès."}
+{"instruction": "Extract the error code.", "input": "Build failed with ERROR_CODE=E102 at step 'npm ci'.", "output": "E102"}
+{"instruction": "Rewrite more concisely.", "input": "In the event that the cache becomes invalid, we will have to perform a full reindex of all documents.", "output": "If the cache is invalid, we'll reindex all documents."}
+{"instruction": "Classify the sentiment as positive, negative, or neutral.", "input": "The new UI is cleaner and faster; I really like it.", "output": "positive"}
