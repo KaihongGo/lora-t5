@@ -7,6 +7,34 @@ Typical data format (JSONL): one object per line with keys:
 - input (string, optional)
 - output (string)
 
+## Development Setup
+
+### Prerequisites
+
+This project requires Python 3.10. Use conda to create the environment and manage dependencies.
+
+#### Creating a Conda Environment
+
+1. Create a conda environment with Python 3.10:
+```bash
+conda create -n lora-t5 python=3.10
+```
+
+2. Activate the environment:
+```bash
+conda activate lora-t5
+```
+
+3. Install dependencies:
+```bash
+pip install -r requirements.txt
+```
+
+4. To deactivate the environment when done:
+```bash
+conda deactivate
+```
+
 Quick start (HF dataset):
 
 ```bash
@@ -42,10 +70,4 @@ python finetune_t5_lora.py \
   --output_dir outputs/t5-small-lora-demo \
   --gradient_checkpointing \
   --bf16
-```
-
-Install deps:
-
-```bash
-pip install -r requirements.txt
 ```
