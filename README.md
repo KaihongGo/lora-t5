@@ -71,3 +71,4 @@ python finetune_t5_lora.py \
   --gradient_checkpointing \
   --bf16
 ```
+# lora-t5
